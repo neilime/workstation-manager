@@ -36,6 +36,7 @@ def test_bootstrap_restores_missing_collection_plugins_and_metadata(tmp_path):
     build = subprocess.run(
         ["ansible-galaxy", "collection", "build", str(source), "--output-path", str(tmp_path)],
         env=environment,
+        cwd=tmp_path,
         capture_output=True,
         text=True,
         check=False,
@@ -66,6 +67,7 @@ def test_bootstrap_restores_missing_collection_plugins_and_metadata(tmp_path):
             ["sh", "-s"],
             input=script,
             env=environment,
+            cwd=tmp_path,
             capture_output=True,
             text=True,
             check=False,
