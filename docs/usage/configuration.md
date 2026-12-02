@@ -57,24 +57,13 @@ Task status uses colors in terminals by default. For plain output, set
 ### Collection installation permissions
 
 Bootstrap downloads and reinstalls its pinned Ansible collections on each run,
-including previews. Rerunning setup repairs missing collection files, such as a
-missing `community.general.from_ini` filter, when the installation directory is
-writable.
+including previews. These dependencies use a dedicated system directory and the
+same sudo access as the rest of bootstrap. Rerunning setup repairs missing
+collection files and metadata.
 
-If "Installing Ansible collection dependencies" fails with `Permission denied`
-inside `~/.ansible/collections`, check the owner of the reported directory with
-`ls -ld`. Files owned by another account can prevent collection updates.
-
-From your normal desktop user session, repair ownership of the installed
-collections, then rerun setup:
-
-```sh
-sudo chown -hR -P -- "$(id -un):$(id -gn)" "$HOME/.ansible/collections"
-```
-
-The command preserves collection contents and does not follow symbolic links.
-The entrypoint prevents elevated Ansible imports from creating new bytecode files
-in this directory; it does not automatically repair existing ownership.
+Personal collections under `~/.ansible/collections` are preserved and are not used
+by the manager. Their permissions do not need to be changed to run setup, backup,
+or cleanup.
 
 ## Application delivery
 

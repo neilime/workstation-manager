@@ -11,9 +11,11 @@ import subprocess
 import tempfile
 import unittest
 
-from entrypoint_test_helpers import entrypoint_source_with_mock_controller
-
-ENTRYPOINT_PATH = pathlib.Path(__file__).parents[2] / "workstation.sh"
+from entrypoint_test_helpers import (
+    entrypoint_source_with_mock_controller,
+    sudo_passthrough_script,
+    write_mock_commands,
+)
 
 
 class CollectionInstallRetryTests(unittest.TestCase):
@@ -26,6 +28,7 @@ class CollectionInstallRetryTests(unittest.TestCase):
         self.assertEqual(definitions.pop(), 'main "$@"')
         with tempfile.TemporaryDirectory() as temporary_dir:
             fixture = pathlib.Path(temporary_dir)
+            write_mock_commands(fixture, {"sudo": sudo_passthrough_script()})
             repository = fixture / "repository"
             requirements = repository / "ansible/collections/requirements.yml"
             requirements.parent.mkdir(parents=True)
@@ -105,6 +108,7 @@ class CollectionInstallRetryTests(unittest.TestCase):
         self.assertEqual(definitions.pop(), 'main "$@"')
         with tempfile.TemporaryDirectory() as temporary_dir:
             fixture = pathlib.Path(temporary_dir)
+            write_mock_commands(fixture, {"sudo": sudo_passthrough_script()})
             wrapper = fixture / "wrapper-definitions.sh"
             wrapper.write_text("\n".join(definitions) + "\n")
             tmpdir = fixture / "tmp"

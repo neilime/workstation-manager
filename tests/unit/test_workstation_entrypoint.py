@@ -172,7 +172,7 @@ class AnsibleTargetContextTests(unittest.TestCase):
                         self.assertEqual(invocation["home"], target_home)
                         self.assertEqual(
                             invocation["collections"],
-                            f"{target_home}/.ansible/collections:/usr/share/ansible/collections",
+                            "/opt/workstation-manager/collections:/usr/share/ansible/collections",
                         )
                         self.assertEqual(invocation["privileged"], "1")
                         self.assertEqual(invocation["ssh_auth_sock"], "/tmp/fixture-ssh-agent")
@@ -252,6 +252,7 @@ class RepositorySourceTests(unittest.TestCase):
             requirements.write_text("collections: []\n")
             wrapper = write_entrypoint_definitions(fixture / "wrapper-definitions.sh")
             ansible_galaxy_log = fixture / "ansible-galaxy.log"
+            write_mock_commands(fixture, {"sudo": sudo_passthrough_script()})
             ansible_galaxy = fixture / "ansible-galaxy"
             ansible_galaxy.write_text('#!/bin/sh\nprintf "%s\\n" "$*" >"$TEST_ANSIBLE_GALAXY_LOG"\n')
             ansible_galaxy.chmod(0o700)
