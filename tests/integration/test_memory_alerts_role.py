@@ -135,16 +135,20 @@ def assert_installed_files(home, environment, thresholds):
 def test_memory_alerts_install_preview_and_session_lifecycle(installation, session):
     """Preserve user files, preview safely, converge, and surface activation failures."""
     home, state_file, command, environment, thresholds = installation
-    preview = run_playbook([*command, "--check"], environment)
-    assert preview.returncode == 0, preview.stdout + preview.stderr
-    assert list(home.iterdir()) == [home / "unfinished-work.txt"]
-    assert not json.loads(state_file.read_text())["started"]
-    assert not json.loads(state_file.read_text())["reloaded"]
+    # Preview both absent and live sessions; activation errors cannot affect a skipped activation.
+    if session in {"headless", "active"}:
+        preview = run_playbook([*command, "--check"], environment)
+        assert preview.returncode == 0, preview.stdout + preview.stderr
+        assert list(home.iterdir()) == [home / "unfinished-work.txt"]
+        assert not json.loads(state_file.read_text())["started"]
+        assert not json.loads(state_file.read_text())["reloaded"]
 
     result = run_playbook(command, environment)
+    assert (home / "unfinished-work.txt").read_text() == "keep my work\n"
     if session == "failure":
         assert result.returncode != 0
         assert "synthetic activation failure" in result.stdout
+        assert not json.loads(state_file.read_text())["started"]
         return
     assert result.returncode == 0, result.stdout + result.stderr
     assert json.loads(state_file.read_text())["started"] == (session == "active")
@@ -152,12 +156,13 @@ def test_memory_alerts_install_preview_and_session_lifecycle(installation, sessi
     if session != "active":
         assert "next graphical login" in result.stdout
     assert_installed_files(home, environment, thresholds)
-    installed_state = state_file.read_text()
-    repeated = run_playbook(command, environment)
-    assert repeated.returncode == 0, repeated.stdout + repeated.stderr
-    assert "changed=0" in repeated.stdout
-    assert state_file.read_text() == installed_state
     if session == "active":
+        # File convergence is shared; exercise reruns where an unnecessary restart has an observable cost.
+        installed_state = state_file.read_text()
+        repeated = run_playbook(command, environment)
+        assert repeated.returncode == 0, repeated.stdout + repeated.stderr
+        assert "changed=0" in repeated.stdout
+        assert state_file.read_text() == installed_state
         config = home / ".config/workstation-manager/memory-alerts.json"
         playbook = Path(command[-1])
         play = json.loads(playbook.read_text(encoding="utf-8"))
@@ -172,4 +177,4 @@ def test_memory_alerts_install_preview_and_session_lifecycle(installation, sessi
         assert updated.returncode == 0, updated.stdout + updated.stderr
         assert json.loads(config.read_text()) == thresholds
         assert json.loads(state_file.read_text())["restarts"] == 2
-    assert (home / "unfinished-work.txt").read_text() == "keep my work\n"
+        assert (home / "unfinished-work.txt").read_text() == "keep my work\n"

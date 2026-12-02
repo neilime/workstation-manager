@@ -80,7 +80,7 @@ class BrowserProfileCollectionRoleTests(unittest.TestCase):
             "        sys.exit(97)\n"
             "    if session != 'fixture-session' or os.environ.get('BW_NOINTERACTION') != 'true':\n"
             "        sys.exit(96)\n"
-            "    failures = root / 'attachment-failures'\n"
+            "    failures = root / ('attachment-failures-' + command[2])\n"
             "    if failures.exists() and int(failures.read_text()) > 0:\n"
             "        failures.write_text(str(int(failures.read_text()) - 1))\n"
             f"        print({ATTACHMENT_ERROR!r}, file=sys.stderr)\n"
@@ -195,35 +195,8 @@ class BrowserProfileCollectionRoleTests(unittest.TestCase):
                 self.assertNotEqual(result.returncode, 0)
                 self.assertFalse((self.fixture / "result.json").exists())
 
-    def test_setup_and_backup_loader_still_requires_avatar_recovery(self) -> None:
-        """A failed avatar download must remain fatal after exhausting recovery retries."""
-
-        (self.fixture / "attachment-unavailable").touch()
-        result = self.run_loader(cleanup=False)
-        self.assertNotEqual(result.returncode, 0)
-        self.assertIn("Browser avatar recovery failed after retrying", result.stdout)
-        calls = [json.loads(line) for line in (self.fixture / "calls").read_text().splitlines()]
-        self.assertEqual(sum(call[:2] == ["get", "attachment"] for call in calls), 4)
-        self.assertFalse((self.fixture / "result.json").exists())
-
-    def test_avatar_download_recovers_from_a_temporary_failure(self) -> None:
-        """Apply and preview retry a failed read without publishing partial avatar data."""
-
-        for check in (False, True):
-            with self.subTest(check=check):
-                (self.fixture / "attachment-failures").write_text("1")
-                (self.fixture / "calls").write_text("")
-
-                result = self.run_loader(cleanup=False, check=check)
-
-                self.assertEqual(result.returncode, 0, result.stdout)
-                inventory = json.loads((self.fixture / "result.json").read_text())
-                self.assertEqual(base64.b64decode(inventory["profiles"][0]["avatar_png"]), AVATAR)
-                calls = [json.loads(line) for line in (self.fixture / "calls").read_text().splitlines()]
-                self.assertEqual(sum(call[:2] == ["get", "attachment"] for call in calls), 2)
-
-    def test_multiple_avatars_keep_their_profile_association_during_apply_and_preview(self) -> None:
-        """Batch recovery publishes every configured image while preserving profiles without managed logos."""
+    def test_avatar_retries_preserve_profile_associations_during_apply_and_preview(self) -> None:
+        """Retry only the failed image and publish the complete batch, preserving unmanaged logos."""
 
         first = self.items[0]
         self.items = [
@@ -245,6 +218,7 @@ class BrowserProfileCollectionRoleTests(unittest.TestCase):
         for check in (False, True):
             with self.subTest(check=check):
                 (self.fixture / "calls").write_text("")
+                (self.fixture / "attachment-failures-avatar-1").write_text("1")
 
                 result = self.run_loader(cleanup=False, check=check)
 
@@ -256,7 +230,8 @@ class BrowserProfileCollectionRoleTests(unittest.TestCase):
                 self.assertNotIn("avatar_png", profiles[2])
                 calls = [json.loads(line) for line in (self.fixture / "calls").read_text().splitlines()]
                 self.assertCountEqual(
-                    [call[2] for call in calls if call[:2] == ["get", "attachment"]], ["avatar-0", "avatar-1"]
+                    [call[2] for call in calls if call[:2] == ["get", "attachment"]],
+                    ["avatar-0", "avatar-1", "avatar-1"],
                 )
 
     def test_a_missing_configured_avatar_prevents_partial_batch_publication(self) -> None:

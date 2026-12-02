@@ -119,18 +119,13 @@ class BackupManifestTests(unittest.TestCase):
 
         self._assert_backup(profiles_present=True, check=True)
 
-    def test_no_profiles_omit_the_browser_manifest_entry(self) -> None:
-        """An absent browser export must not leave a phantom sidecar record."""
-
-        self._assert_backup(profiles_present=False, check=False)
-
     def test_no_profiles_preview_creates_no_artifacts(self) -> None:
         """A preview without browser profiles must keep its manifest plan valid."""
 
         self._assert_backup(profiles_present=False, check=True)
 
-    def test_ignored_dependency_repository_is_omitted_from_inventory(self) -> None:
-        """The full role must ignore a nested dependency before trying to read its missing HEAD."""
+    def test_manifest_omits_absent_browser_export_and_ignored_repositories(self) -> None:
+        """Omit absent browser exports and ignore nested dependencies before reading their missing HEAD."""
 
         repository = self.playbook.parent / "Documents/dev-projects/open-source/twbs-helper-module"
         repository.mkdir(parents=True)

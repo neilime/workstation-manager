@@ -13,9 +13,9 @@ from entrypoint_test_helpers import sudo_passthrough_script, write_mock_commands
 ENTRYPOINT = Path(__file__).parents[2] / "workstation.sh"
 
 
-@pytest.mark.parametrize("fail", [False, True])
-def test_remote_pull_ignores_hostname_aliases_and_preserves_task_diagnostics(tmp_path, fail):
-    """Pull preserves task diagnostics and leaves user collections free of privileged bytecode writes."""
+@pytest.mark.parametrize("fail,pipelining", [(False, None), (True, "false")])
+def test_remote_pull_ignores_hostname_aliases_and_preserves_task_diagnostics(tmp_path, fail, pipelining):
+    """Pull respects default/disabled pipelining, preserves diagnostics, and leaves collections free of bytecode."""
     collections = tmp_path / ".ansible/collections"
     filters = collections / "ansible_collections/fixture/example/plugins/filter"
     filters.mkdir(parents=True)
@@ -47,17 +47,21 @@ def test_remote_pull_ignores_hostname_aliases_and_preserves_task_diagnostics(tmp
                         "ansible_play_hosts_all == ['localhost']",
                         "'collection' | fixture.example.probe == 'collection-loaded'",
                         (
-                            "lookup('ansible.builtin.config', 'pipelining', "
-                            "plugin_type='connection', plugin_name='local') | bool"
+                            "(lookup('ansible.builtin.config', 'pipelining', "
+                            "plugin_type='connection', plugin_name='local') | bool) == fixture_expected_pipelining"
                         ),
                     ]
                 }
             },
             {"fixture_probe": {"fail": fail}},
         ],
-        {},
+        {"fixture_expected_pipelining": pipelining != "false"},
     )
     environment = ansible_environment(tmp_path, GIT_CONFIG_NOSYSTEM="1")
+    # Exercise the entrypoint default instead of inheriting the role-test helper's optimization.
+    environment.pop("ANSIBLE_PIPELINING")
+    if pipelining is not None:
+        environment["ANSIBLE_PIPELINING"] = pipelining
     for arguments in (
         ["init", "--initial-branch=fixture"],
         ["add", "."],
@@ -81,8 +85,7 @@ def test_remote_pull_ignores_hostname_aliases_and_preserves_task_diagnostics(tmp
         check=True,
         timeout=10,
     )
-    controller = tmp_path / "controller"
-    binary = controller / "bin"
+    binary = tmp_path / "controller/bin"
     binary.mkdir(parents=True)
     # Keep diagnostics on one stream so pull's bytewise relay cannot interleave their text.
     write_mock_commands(
@@ -120,7 +123,7 @@ def test_remote_pull_ignores_hostname_aliases_and_preserves_task_diagnostics(tmp
             "REPOSITORY_URL": remote.as_uri(),
             "REPOSITORY_BRANCH": "fixture",
             "PATH": f"{binary}:{environment['PATH']}",
-            "TEST_CONTROLLER": str(controller),
+            "TEST_CONTROLLER": str(binary.parent),
             "TEST_CHECKOUT": str(checkout),
         },
         capture_output=True,
