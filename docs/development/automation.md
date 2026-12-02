@@ -66,7 +66,10 @@ custom sudo policy requires a terminal for every operation. The explicit overrid
 survives privilege escalation.
 
 Collections are installed as the invoking user in the managed user's
-`~/.ansible/collections`. The elevated controller sets
+`~/.ansible/collections`. Bootstrap reinstalls the pinned requirements on each
+run so missing plugin files or collection metadata cannot make an incomplete
+installation count as satisfied. Other installed collections are preserved.
+The elevated controller sets
 `PYTHONDONTWRITEBYTECODE=1` after sudo so importing plugins cannot leave
 root-owned `__pycache__` files that block subsequent collection updates. This
 also applies to remote checkout commands and interactive capture. For existing

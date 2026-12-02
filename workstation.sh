@@ -697,7 +697,8 @@ install_collection_requirements_file() (
 	collection_install_attempt=1
 	collection_install_max_attempts=3
 
-	while ! "$ANSIBLE_VENV_DIR/bin/ansible-galaxy" collection install -r "$collection_requirements_file" -p "$COLLECTIONS_INSTALL_DIR" >/dev/null; do
+	# Galaxy can treat a partially removed collection as already installed.
+	while ! "$ANSIBLE_VENV_DIR/bin/ansible-galaxy" collection install -r "$collection_requirements_file" -p "$COLLECTIONS_INSTALL_DIR" --force >/dev/null; do
 		if [ "$collection_install_attempt" -ge "$collection_install_max_attempts" ]; then
 			return 1
 		fi
