@@ -56,6 +56,11 @@ Task status uses colors in terminals by default. For plain output, set
 
 ### Collection installation permissions
 
+Bootstrap downloads and reinstalls its pinned Ansible collections on each run,
+including previews. Rerunning setup repairs missing collection files, such as a
+missing `community.general.from_ini` filter, when the installation directory is
+writable.
+
 If "Installing Ansible collection dependencies" fails with `Permission denied`
 inside `~/.ansible/collections`, check the owner of the reported directory with
 `ls -ld`. Files owned by another account can prevent collection updates.
