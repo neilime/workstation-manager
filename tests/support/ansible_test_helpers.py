@@ -57,7 +57,7 @@ def write_local_playbook(
 
 
 def ansible_environment(root: Path, **overrides: str) -> dict[str, str]:
-    """Isolate controller state while retaining installed collection dependencies."""
+    """Isolate controller state and use the bootstrap's pipelined local execution."""
     configuration = root / "ansible.cfg"
     if not configuration.exists():
         configuration.write_text("[defaults]\n")
@@ -68,6 +68,7 @@ def ansible_environment(root: Path, **overrides: str) -> dict[str, str]:
         "LC_ALL": "C.UTF-8",
         "ANSIBLE_CONFIG": str(configuration),
         "ANSIBLE_HOME": str(root / ".ansible"),
+        "ANSIBLE_PIPELINING": "true",
         "ANSIBLE_COLLECTIONS_PATH": f"{collections}:"
         + os.environ.get("ANSIBLE_COLLECTIONS_PATH", "/opt/ansible/collections"),
         **overrides,

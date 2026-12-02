@@ -108,15 +108,20 @@ class OrcaReleaseAuthTests(unittest.TestCase):
             command.append("--check")
         return run_playbook(command, environment, cwd=self.fixture)
 
-    def test_token_authenticates_release_lookup_in_normal_and_check_mode(self) -> None:
-        """Both setup and preview can resolve releases when anonymous API access is exhausted."""
+    def test_token_overrides_netrc_in_normal_and_check_mode(self) -> None:
+        """Setup and preview use the explicit token even with unrelated netrc credentials."""
+        netrc = self.fixture / ".netrc"
+        netrc.write_text("machine 127.0.0.1 login fixture password synthetic-netrc-password\n")
+        netrc.chmod(0o600)
         for check in (False, True):
             with self.subTest(check=check):
+                self.requests.clear()
                 result = self.fetch(token=TOKEN, check=check)
                 output = result.stdout + result.stderr
                 self.assertEqual(result.returncode, 0, output)
-                self.assertEqual(self.requests[-1], ("/auth", "Bearer " + TOKEN))
+                self.assertEqual(self.requests, [("/auth", "Bearer " + TOKEN)])
                 self.assertNotIn(TOKEN, output)
+                self.assertNotIn("synthetic-netrc-password", output)
                 self.assertRegex(output, r"changed=0\s")
 
     def test_optional_token_preserves_anonymous_requests(self) -> None:
@@ -126,15 +131,6 @@ class OrcaReleaseAuthTests(unittest.TestCase):
                 result = self.fetch(token=token, path="/release")
                 self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
                 self.assertEqual(self.requests[-1], ("/release", None))
-
-    def test_supplied_token_takes_precedence_over_netrc(self) -> None:
-        """An unrelated netrc login must not replace the explicit manager token."""
-        netrc = self.fixture / ".netrc"
-        netrc.write_text("machine 127.0.0.1 login fixture password synthetic-netrc-password\n")
-        netrc.chmod(0o600)
-        result = self.fetch(token=TOKEN)
-        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-        self.assertEqual(self.requests, [("/auth", "Bearer " + TOKEN)])
 
     def test_redirect_does_not_forward_token(self) -> None:
         """Only the original release endpoint should receive the manager credential."""

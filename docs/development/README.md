@@ -104,12 +104,24 @@ existing duration output. Explain their unique coverage and runtime cost in the
 PR, consolidate overlapping cases, and reuse passing results until relevant code
 or inputs change. Documentation-only edits need lint and link checks.
 
+For a complete timing breakdown, run
+`REPORTS_DIR=.reports make test TEST_ARGS="--durations=0"`. The JUnit files under
+`.reports/tests/` include fixture setup and teardown in each case's duration;
+compare runs with the same worker count and tooling image. A counted test can
+execute several playbooks, so inspect its setup and internal scenarios before
+removing coverage. Keep full lifecycle checks in representative cases and seed
+existing state directly when another test already verifies its creation.
+
 Reuse `tests/support/ansible_test_helpers.py` for bounded playbook runs and isolated
 controller state, and the adjacent entrypoint helpers for terminal fixtures.
+The shared Ansible environment enables pipelining, matching `workstation.sh`;
+transport tests can explicitly override `ANSIBLE_PIPELINING` when needed.
 When replacing external operations, preserve role imports and `tasks_from`
 entrypoints so tests exercise Ansible's role-relative task lookup.
 Keep mutable homes and process state local to each test; share setup only when
-the fixture is immutable. Use synthetic inputs and maintained configuration
+the fixture is immutable. Seed authenticated CLI state for read-only collection
+cases; keep login, unlock, and retry flows in their dedicated scenarios.
+Use synthetic inputs and maintained configuration
 instead of release snapshots or assertions about source layout.
 
 `make setup` consumes the [controller requirements](../../ansible/requirements.txt),

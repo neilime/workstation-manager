@@ -224,14 +224,16 @@ def setup_playbook_fixture(flatpak_playbook):
 
 
 def test_flatpak_downloads_recover_and_converge(flatpak_playbook) -> None:
-    """Install and update declared apps after partial failures, preserving unmanaged apps."""
+    """Recover partial installs despite existing locale runtimes, preserving unmanaged apps and reruns."""
     command, environment, state_file = flatpak_playbook
     original = json.loads(state_file.read_text())
+    original["remotes"] = ["fixture"]
     original["failures"] = {"flatpak_remote": 1, "flatpak": 2}
     state_file.write_text(json.dumps(original))
 
     result = run_playbook(command, environment)
     assert result.returncode == 0, result.stdout + result.stderr
+    assert "changed=1" in result.stdout
     state = json.loads(state_file.read_text())
     assert state == {
         "failures": {"flatpak_remote": 0, "flatpak": 0},
@@ -247,25 +249,6 @@ def test_flatpak_downloads_recover_and_converge(flatpak_playbook) -> None:
     assert repeated.returncode == 0, repeated.stdout + repeated.stderr
     assert "changed=0" in repeated.stdout
     assert json.loads(state_file.read_text()) == state
-
-
-@pytest.mark.parametrize("fixture_name", ["flatpak_playbook", "setup_playbook"])
-def test_flatpak_installs_app_when_only_its_locale_runtime_exists(request, fixture_name) -> None:
-    """A related runtime never substitutes for its missing app after an interrupted download."""
-    command, environment, state_file = request.getfixturevalue(fixture_name)
-    state = json.loads(state_file.read_text())
-    state["remotes"] = ["fixture"]
-    state_file.write_text(json.dumps(state))
-
-    result = run_playbook(command, environment)
-
-    assert result.returncode == 0, result.stdout + result.stderr
-    assert "changed=1" in result.stdout
-    state = json.loads(state_file.read_text())
-    assert state["applications"]["org.example.Second"] == "current"
-    assert state["applications"]["org.example.First"] == "current"
-    assert state["applications"]["org.example.Personal"] == "older"
-    assert state["runtimes"] == ["org.example.Second.Locale"]
 
 
 @pytest.mark.parametrize("operation", ["flatpak_remote", "flatpak"])
@@ -303,7 +286,7 @@ def test_setup_joins_flatpak_and_preserves_retry_budget(setup_playbook, failures
     """Overlap independent work, retry failed downloads, and stop consumers on exhausted retries."""
     command, environment, state_file = setup_playbook
     state = json.loads(state_file.read_text())
-    state.update(await_release=True)
+    state.update(await_release=True, remotes=["fixture"])
     state["failures"]["flatpak"] = failures
     state_file.write_text(json.dumps(state))
 
@@ -315,6 +298,8 @@ def test_setup_joins_flatpak_and_preserves_retry_budget(setup_playbook, failures
     assert state_file.with_suffix(".removals").exists() == (failures < 4)
     assert not list((state_file.parent / "async").glob("*"))
     if failures < 4:
+        assert "changed=1" in result.stdout
+        assert json.loads(state_file.read_text())["runtimes"] == ["org.example.Second.Locale"]
         assert json.loads(state_file.read_text())["applications"] == {
             "org.example.First": "current",
             "org.example.Personal": "older",

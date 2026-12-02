@@ -221,6 +221,27 @@ def run_setup(fixture: tuple[pathlib.Path, dict[str, str]], *options: str) -> su
     )
 
 
+@pytest.fixture(name="initialized_source")
+def fixture_initialized_source(chezmoi_setup) -> pathlib.Path:
+    """Seed existing state and exercise source/application orchestration without reinstalling user directories."""
+    root, _env = chezmoi_setup
+    source = root / "home/.local/share/chezmoi"
+    git(root, "clone", str(root / "remote.git"), str(source))
+    (root / "home/.zshrc").write_text((source / "dot_zshrc").read_text())
+    (root / "calls.jsonl").touch()
+    (root / "applied").touch()
+    playbook = root / "playbook.json"
+    content = json.loads(playbook.read_text())
+    content[0]["tasks"] = [
+        task
+        for task in content[0]["tasks"]
+        if "ansible.builtin.set_fact" in task or "ansible.builtin.import_tasks" in task
+    ]
+    content[0]["vars"]["workstation_manager_home_environment_chezmoi_source_dir_stat"] = {"stat": {"exists": True}}
+    playbook.write_text(json.dumps(content))
+    return source
+
+
 @pytest.fixture(name="chezmoi_modifier")
 def fixture_chezmoi_modifier(chezmoi_setup) -> pathlib.Path:
     """Publish and initially apply a synthetic modifier before exercising current target changes."""
@@ -388,17 +409,15 @@ def test_initial_clone_failure_reports_safe_actionable_diagnostics(chezmoi_setup
     assert not (root / "home/.zshrc").exists()
 
 
-def test_repeated_setup_fetches_and_applies_the_latest_published_dotfiles(chezmoi_setup) -> None:
+def test_repeated_setup_fetches_and_applies_the_latest_published_dotfiles(chezmoi_setup, initialized_source) -> None:
     """A new remote commit reaches the existing source and target before setup can report success."""
     root, env = chezmoi_setup
     env["WORKSTATION_MANAGER_GITHUB_TOKEN"] = "synthetic-source-token"
-    initial = run_setup(chezmoi_setup)
-    assert initial.returncode == 0, initial.stdout + initial.stderr
     published = root / "published"
     (published / "dot_zshrc").write_text("# latest published configuration\n")
     git(published, "commit", "-am", "Publish updated dotfiles")
     git(published, "push", "origin", "fixture")
-    source = root / "home/.local/share/chezmoi"
+    source = initialized_source
     before = git(source, "rev-parse", "HEAD")
     preview = run_setup(chezmoi_setup, "--check")
     assert preview.returncode == 0, preview.stdout + preview.stderr
@@ -415,12 +434,12 @@ def test_repeated_setup_fetches_and_applies_the_latest_published_dotfiles(chezmo
 
 
 @pytest.mark.parametrize("problem", ["edited", "untracked", "ahead", "diverged", "unavailable", "detached"])
-def test_source_update_failures_preserve_source_and_target_without_applying_dotfiles(chezmoi_setup, problem) -> None:
+def test_source_update_failures_preserve_source_and_target_without_applying_dotfiles(
+    chezmoi_setup, initialized_source, problem
+) -> None:
     """Stale or unpublished source state cannot be silently reused, discarded, or applied."""
     root, _env = chezmoi_setup
-    initial = run_setup(chezmoi_setup)
-    assert initial.returncode == 0, initial.stdout + initial.stderr
-    source = root / "home/.local/share/chezmoi"
+    source = initialized_source
     published = root / "published"
     if problem in {"edited", "ahead", "diverged"}:
         (source / "dot_zshrc").write_text("# preserve unpublished source\n")
@@ -457,12 +476,10 @@ def test_source_update_failures_preserve_source_and_target_without_applying_dotf
 
 
 @pytest.fixture(name="dirty_chezmoi_source")
-def fixture_dirty_chezmoi_source(chezmoi_setup):
+def fixture_dirty_chezmoi_source(chezmoi_setup, initialized_source):
     """Keep staged, unstaged, and untracked edits separate from published dotfiles."""
-    root, env = chezmoi_setup
-    initial = run_setup(chezmoi_setup)
-    assert initial.returncode == 0, initial.stdout + initial.stderr
-    source = root / "home/.local/share/chezmoi"
+    _root, env = chezmoi_setup
+    source = initialized_source
     (source / "dot_zshrc").write_text("# staged source edit\n")
     git(source, "add", "dot_zshrc")
     (source / "dot_zshrc").write_text("# unstaged source edit\n")
@@ -471,7 +488,7 @@ def fixture_dirty_chezmoi_source(chezmoi_setup):
     return source
 
 
-@pytest.mark.parametrize("answers", [("skip",), ("invalid", " SKIP "), ("abort",), ("",)])
+@pytest.mark.parametrize("answers", [("invalid", " SKIP "), ("abort",), ("",)])
 def test_source_prompt_skip_and_abort_preserve_edits_and_do_not_apply(chezmoi_setup, dirty_chezmoi_source, answers):
     """Only an explicit source skip continues setup, leaving source, dotfiles, and scripts untouched."""
     root, env = chezmoi_setup
@@ -666,9 +683,7 @@ def test_interactive_abort_preserves_dotfiles_without_running_scripts(chezmoi_se
     assert not any("apply" in call for call in calls)
 
 
-@pytest.mark.parametrize(
-    "directory_conflict,answers", [(False, ("skip",)), (True, (" SKIP ",)), (False, ("invalid", "skip"))]
-)
+@pytest.mark.parametrize("directory_conflict,answers", [(False, ("skip",)), (True, ("invalid", " SKIP "))])
 def test_interactive_skip_preserves_dotfiles_and_continues_setup(
     chezmoi_setup, directory_conflict: bool, answers: tuple[str, ...]
 ) -> None:

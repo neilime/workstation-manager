@@ -346,7 +346,11 @@ class BitwardenCollectionRoleTests(BitwardenCollectionFixture):
                     {"id": str(index), "name": f"Key {index}", "notes": "synthetic-read-secret"}
                     for index in range(count)
                 ]
-                result, calls = self.run_role(collection_items=items)
+                result, calls = self.run_role(
+                    collection_items=items,
+                    initial_state={"authenticated": True, "unlocked": True},
+                    environment_overrides={"BW_SESSION": "fixture-session"},
+                )
                 self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
                 self.assertEqual(calls[-2:], [["status"], ["list", "items", "--collectionid", "fixture-collection"]])
                 self.assertNotIn("synthetic-read-secret", result.stdout + result.stderr)
@@ -356,7 +360,11 @@ class BitwardenCollectionRoleTests(BitwardenCollectionFixture):
 
         for state in ({"read_failed": True}, {"malformed_items": True}):
             with self.subTest(state=state):
-                result, _calls = self.run_role(initial_state=state, playbook_arguments=("-vvv",))
+                result, _calls = self.run_role(
+                    initial_state={"authenticated": True, "unlocked": True, **state},
+                    environment_overrides={"BW_SESSION": "fixture-session"},
+                    playbook_arguments=("-vvv",),
+                )
                 self.assertNotEqual(result.returncode, 0)
                 self.assertNotIn("synthetic-read-secret", result.stdout + result.stderr)
 
@@ -365,7 +373,11 @@ class BitwardenCollectionRoleTests(BitwardenCollectionFixture):
 
         for arguments in (("--check",), ("--extra-vars", '{"workstation_backup_dry_run": true}')):
             with self.subTest(arguments=arguments):
-                result, calls = self.run_role(playbook_arguments=arguments)
+                result, calls = self.run_role(
+                    initial_state={"authenticated": True, "unlocked": True},
+                    environment_overrides={"BW_SESSION": "fixture-session"},
+                    playbook_arguments=arguments,
+                )
                 self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
                 self.assertIn(["sync"], calls)
                 self.assertEqual(calls[-1], ["list", "items", "--collectionid", "fixture-collection"])
