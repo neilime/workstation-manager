@@ -7,14 +7,17 @@ import sys
 from pathlib import Path
 
 from ansible_test_helpers import ansible_environment
+from entrypoint_test_helpers import sudo_passthrough_script, write_mock_commands
 
 ENTRYPOINT = Path(__file__).parents[2] / "workstation.sh"
 
 
 def test_bootstrap_restores_missing_collection_plugins_and_metadata(tmp_path):
-    """An incomplete collection must not satisfy bootstrap's pinned requirements."""
+    """Repair managed collections without reading or changing broken personal installations."""
     collections = tmp_path / "collections"
-    environment = ansible_environment(tmp_path, ANSIBLE_COLLECTIONS_PATH=str(collections))
+    environment = ansible_environment(tmp_path, ANSIBLE_COLLECTIONS_PATH=str(tmp_path / ".ansible/collections"))
+    write_mock_commands(tmp_path, {"sudo": sudo_passthrough_script("unset ANSIBLE_COLLECTIONS_PATH\n")})
+    environment["PATH"] = f"{tmp_path}:{environment['PATH']}"
     source = tmp_path / "source"
     source.mkdir()
     (source / "galaxy.yml").write_text(
@@ -43,6 +46,12 @@ def test_bootstrap_restores_missing_collection_plugins_and_metadata(tmp_path):
         timeout=30,
     )
     assert build.returncode == 0, build.stdout + build.stderr
+    personal_metadata = tmp_path / ".ansible/collections/ansible_collections/fixture/preferences/MANIFEST.json"
+    personal_metadata.parent.mkdir(parents=True)
+    personal_metadata.write_text("Broken personal collection metadata.\n")
+    personal_cache = personal_metadata.parent / "plugins/filter/__pycache__"
+    personal_cache.mkdir(parents=True)
+    personal_cache.chmod(0o500)
     requirements = tmp_path / "requirements.yml"
     requirements.write_text(
         json.dumps({"collections": [{"name": str(tmp_path / "fixture-preferences-1.0.0.tar.gz"), "type": "file"}]})
@@ -78,3 +87,5 @@ def test_bootstrap_restores_missing_collection_plugins_and_metadata(tmp_path):
         assert (installed / plugin).read_text() == plugin_source
         assert (installed / "MANIFEST.json").is_file()
         assert unrelated.read_text() == "Preserve unrelated collections.\n"
+        assert personal_metadata.read_text() == "Broken personal collection metadata.\n"
+        assert personal_cache.stat().st_mode & 0o777 == 0o500

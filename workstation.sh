@@ -25,7 +25,7 @@ PRIVATE_OVERRIDE_LOCAL_FILE="${WORKSTATION_MANAGER_PRIVATE_OVERRIDE_FILE:-}"
 ANSIBLE_CHECKOUT_DIR="/tmp/workstation-manager-v1"
 TARGET_USER=""
 TARGET_USER_HOME=""
-COLLECTIONS_INSTALL_DIR=""
+COLLECTIONS_INSTALL_DIR="/opt/workstation-manager/collections"
 ANSIBLE_VENV_DIR="/opt/workstation-manager/venv"
 DEFAULT_REPOSITORY_URL="https://github.com/neilime/workstation-manager.git"
 DEFAULT_REPOSITORY_BRANCH="main"
@@ -471,13 +471,12 @@ resolve_target_user_home() {
 }
 
 initialize_target_context() {
-	if [ -n "$TARGET_USER" ] && [ -n "$TARGET_USER_HOME" ] && [ -n "$COLLECTIONS_INSTALL_DIR" ]; then
+	if [ -n "$TARGET_USER" ] && [ -n "$TARGET_USER_HOME" ]; then
 		return
 	fi
 
 	TARGET_USER="${SUDO_USER:-$(id -un)}"
 	TARGET_USER_HOME="$(resolve_target_user_home "$TARGET_USER")"
-	COLLECTIONS_INSTALL_DIR="$TARGET_USER_HOME/.ansible/collections"
 }
 
 install_ansible_packages() (
@@ -490,7 +489,7 @@ install_ansible_packages() (
 	info "Installing bootstrap packages"
 	install_bootstrap_packages python3 python3-venv python3-debian ca-certificates || return 1
 	# Use the OS interpreter for host modules and an isolated, shared controller pin.
-	# The managed user runs ansible-galaxy from this root-owned environment.
+	# Bootstrap and the controller share this root-owned environment.
 	# Scope the public permissions to this subshell, preserving private callers' umask.
 	umask 022
 	sudo python3 -m venv "$ANSIBLE_VENV_DIR" || return 1
@@ -698,7 +697,10 @@ install_collection_requirements_file() (
 	collection_install_max_attempts=3
 
 	# Galaxy can treat a partially removed collection as already installed.
-	while ! "$ANSIBLE_VENV_DIR/bin/ansible-galaxy" collection install -r "$collection_requirements_file" -p "$COLLECTIONS_INSTALL_DIR" --force >/dev/null; do
+	# Install as the controller account, outside personal collection directories.
+	while ! sudo env ANSIBLE_COLLECTIONS_PATH="$COLLECTIONS_INSTALL_DIR" \
+		"$ANSIBLE_VENV_DIR/bin/ansible-galaxy" collection install \
+		-r "$collection_requirements_file" -p "$COLLECTIONS_INSTALL_DIR" --force >/dev/null; do
 		if [ "$collection_install_attempt" -ge "$collection_install_max_attempts" ]; then
 			return 1
 		fi
@@ -812,7 +814,7 @@ run_ansible_pull() {
 
 	# Pipeline local modules across sudo; keep explicit opt-outs for sudo policies.
 	# Flush prompts before waiting for input through the capture relay.
-	# Keep elevated imports from writing root-owned bytecode in user collections.
+	# Keep elevated imports from writing bytecode into collection source trees.
 	set -- env \
 		PYTHONUNBUFFERED=1 \
 		PYTHONDONTWRITEBYTECODE=1 \

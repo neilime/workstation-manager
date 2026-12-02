@@ -65,15 +65,15 @@ remote bootstrap and interactive capture. Set `ANSIBLE_PIPELINING=false` when a
 custom sudo policy requires a terminal for every operation. The explicit override
 survives privilege escalation.
 
-Collections are installed as the invoking user in the managed user's
-`~/.ansible/collections`. Bootstrap reinstalls the pinned requirements on each
-run so missing plugin files or collection metadata cannot make an incomplete
-installation count as satisfied. Other installed collections are preserved.
-The elevated controller sets
-`PYTHONDONTWRITEBYTECODE=1` after sudo so importing plugins cannot leave
-root-owned `__pycache__` files that block subsequent collection updates. This
-also applies to remote checkout commands and interactive capture. For existing
-permission failures, see [collection installation recovery](../usage/configuration.md#collection-installation-permissions).
+Bootstrap installs collections as root in `/opt/workstation-manager/collections`,
+alongside the isolated controller. Galaxy and the controller use this explicit
+collection path, following [Ansible's custom-path requirements](https://docs.ansible.com/projects/ansible/latest/collections_guide/collections_installing.html#installing-collections-with-ansible-galaxy).
+Bootstrap reinstalls the pinned requirements on each run so missing plugin files
+or collection metadata cannot make an incomplete installation count as satisfied.
+Personal collections under `~/.ansible/collections` are neither loaded nor changed;
+their ownership cannot block bootstrap. The elevated controller sets
+`PYTHONDONTWRITEBYTECODE=1` after sudo to avoid writing bytecode into collection
+source trees, including during remote checkout and interactive capture.
 
 The launcher enables Ansible task colors when its original output is a terminal
 and `TERM` is set to a value other than `dumb`. It disables colors for redirected
