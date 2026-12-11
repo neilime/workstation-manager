@@ -16,7 +16,7 @@ video:
 
 # yamllint disable rule:line-length
 images:
-  - location: "https://cloud-images.ubuntu.com/releases/26.04/release/ubuntu-26.04-server-cloudimg-amd64.img"
+  - location: "https://cloud-images.ubuntu.com/releases/26.10/release/ubuntu-26.10-server-cloudimg-amd64.img"
     arch: "x86_64"
 # yamllint enable rule:line-length
 
