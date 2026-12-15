@@ -1,0 +1,37 @@
+---
+- name: Collect installed WireGuard profiles for recovery
+  ansible.builtin.import_tasks: collect.yml
+
+- name: Read the dedicated Bitwarden WireGuard collection
+  ansible.builtin.include_role:
+    name: neilime.workstation_setup.bitwarden_collection
+  vars:
+    bitwarden_collection_id: "{{ workstation_manager_resolved.secrets.bitwarden.vpn_collection_id }}"
+    bitwarden_collection_purpose: WireGuard profile backup
+
+- name: Read WireGuard collection ownership
+  ansible.builtin.command:
+    argv:
+      - bw
+      - get
+      - collection
+      - "{{ workstation_manager_resolved.secrets.bitwarden.vpn_collection_id }}"
+  environment:
+    BW_SESSION: "{{ bitwarden_collection_session }}"
+  register: workstation_backup_wireguard_collection
+  changed_when: false
+  check_mode: false
+  no_log: true
+
+- name: Plan verified WireGuard profile saves
+  ansible.builtin.set_fact:
+    workstation_backup_wireguard_sync_actions: >-
+      {{
+        (workstation_backup_local_wireguard_profiles
+          | neilime.workstation_backup.backup_wireguard_sync_actions(bitwarden_collection_items))
+        | map('combine', {
+          'collection_id': workstation_manager_resolved.secrets.bitwarden.vpn_collection_id,
+          'organization_id': ((workstation_backup_wireguard_collection.stdout | from_json).organizationId | default('', true))
+        }) | list
+      }}
+  no_log: true

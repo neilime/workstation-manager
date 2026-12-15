@@ -159,12 +159,21 @@
       }}
   no_log: true
 
-- name: Combine SSH and GPG synchronization actions
+- name: Initialize optional WireGuard recovery actions
+  ansible.builtin.set_fact:
+    workstation_backup_wireguard_sync_actions: []
+
+- name: Collect configured WireGuard recovery actions
+  ansible.builtin.include_tasks: wireguard/main.yml
+  when: workstation_manager_resolved.secrets.bitwarden.vpn_collection_id | default('') | length > 0
+
+- name: Combine key and WireGuard profile synchronization actions
   ansible.builtin.set_fact:
     workstation_backup_secret_manager_actions: >-
       {{
         (workstation_backup_ssh_key_sync_actions | default([]))
         + (workstation_backup_gpg_key_sync_actions | default([]))
+        + workstation_backup_wireguard_sync_actions
       }}
   no_log: true
 

@@ -1,0 +1,58 @@
+---
+- name: Inspect the WireGuard configuration directory
+  become: "{{ workstation_manager_use_become }}"
+  become_user: root
+  ansible.builtin.stat:
+    path: "{{ workstation_backup_wireguard_directory }}"
+    follow: false
+  register: workstation_backup_wireguard_directory_stat
+
+- name: Require a regular WireGuard source directory
+  ansible.builtin.assert:
+    that:
+      - not workstation_backup_wireguard_directory_stat.stat.exists or workstation_backup_wireguard_directory_stat.stat.isdir | default(false)
+      - not workstation_backup_wireguard_directory_stat.stat.islnk | default(false)
+    fail_msg: WireGuard backup requires a directory, not a symlink.
+
+- name: Discover installed WireGuard profiles without following links
+  become: "{{ workstation_manager_use_become }}"
+  become_user: root
+  ansible.builtin.find:
+    paths: "{{ workstation_backup_wireguard_directory }}"
+    patterns: "*.conf"
+    file_type: any
+    follow: false
+    hidden: true
+  when: workstation_backup_wireguard_directory_stat.stat.exists
+  register: workstation_backup_wireguard_files
+
+- name: Require every discovered profile to be a regular file
+  ansible.builtin.assert:
+    that: item.isreg | default(false)
+    fail_msg: WireGuard backup refuses symlink or special-file profiles.
+  loop: "{{ workstation_backup_wireguard_files.files | default([]) }}"
+  loop_control:
+    label: "{{ item.path }}"
+
+- name: Read protected WireGuard profiles
+  become: "{{ workstation_manager_use_become }}"
+  become_user: root
+  ansible.builtin.slurp:
+    src: "{{ item.path }}"
+  loop: "{{ workstation_backup_wireguard_files.files | default([]) }}"
+  register: workstation_backup_wireguard_contents
+  no_log: true
+
+- name: Initialize local WireGuard recovery profiles
+  ansible.builtin.set_fact:
+    workstation_backup_local_wireguard_profiles: []
+
+- name: Collect complete profiles including embedded private keys
+  ansible.builtin.set_fact:
+    workstation_backup_local_wireguard_profiles: >-
+      {{
+        workstation_backup_local_wireguard_profiles
+        + [{'name': (item.item.path | basename | regex_replace('\.conf$', '')), 'config': item.content | b64decode}]
+      }}
+  loop: "{{ workstation_backup_wireguard_contents.results }}"
+  no_log: true

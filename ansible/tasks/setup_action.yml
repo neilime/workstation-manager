@@ -37,6 +37,11 @@
   ansible.builtin.import_role:
     name: neilime.workstation_setup.gpg_keys
 
+- name: Restore configured WireGuard profiles from Bitwarden
+  ansible.builtin.import_role:
+    name: neilime.workstation_setup.wireguard
+  when: workstation_manager_resolved.secrets.bitwarden.vpn_collection_id | default('') | length > 0
+
 - name: Apply home-environment bootstrap
   ansible.builtin.import_role:
     name: neilime.workstation_setup.home_environment

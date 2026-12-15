@@ -1,0 +1,93 @@
+---
+- name: Reset WireGuard conflict detection for this restoration
+  ansible.builtin.set_fact:
+    wireguard_conflicting_paths: []
+
+- name: Inspect the WireGuard destination directory without following links
+  ansible.builtin.stat:
+    path: "{{ wireguard_directory }}"
+    follow: false
+  register: wireguard_directory_stat
+
+- name: Require a regular WireGuard destination directory
+  ansible.builtin.assert:
+    that:
+      - not wireguard_directory_stat.stat.exists or wireguard_directory_stat.stat.isdir | default(false)
+      - not wireguard_directory_stat.stat.islnk | default(false)
+    fail_msg: WireGuard restoration requires a directory, not a symlink.
+
+- name: Inspect existing profile files before any write
+  ansible.builtin.stat:
+    path: "{{ item }}"
+    follow: false
+    get_checksum: false
+  loop: "{{ wireguard_restore_plans | map(attribute='dest') | list }}"
+  register: wireguard_existing_files
+
+- name: Refuse profile destinations that are not regular files
+  ansible.builtin.assert:
+    that:
+      - not item.stat.exists or item.stat.isreg | default(false)
+      - not item.stat.islnk | default(false)
+    fail_msg: WireGuard profile destinations must be regular files, not symlinks.
+  loop: "{{ wireguard_existing_files.results }}"
+  loop_control:
+    label: "{{ item.item }}"
+
+- name: Read existing profile contents privately
+  ansible.builtin.slurp:
+    src: "{{ item.item }}"
+  loop: "{{ wireguard_existing_files.results }}"
+  when: item.stat.exists
+  register: wireguard_existing_contents
+  no_log: true
+
+- name: Detect local WireGuard differences without exposing profile contents
+  ansible.builtin.set_fact:
+    wireguard_conflicting_paths: >-
+      {{
+        (wireguard_conflicting_paths | default([]))
+        + ([item.item.item] if
+          (item.content | b64decode | trim)
+          != (wireguard_restore_plans | selectattr('dest', 'equalto', item.item.item) | first).config | trim
+          else [])
+      }}
+  loop: "{{ wireguard_existing_contents.results }}"
+  when: not item.skipped | default(false)
+  no_log: true
+
+- name: Preserve local profiles that differ from their recovery copy
+  ansible.builtin.assert:
+    that: wireguard_conflicting_paths | default([]) | length == 0
+    fail_msg: >-
+      Local WireGuard profiles differ from Bitwarden. Run backup to save the local
+      versions, or preserve and move the conflicting files before restoring:
+      {{ wireguard_conflicting_paths | default([]) | join(', ') }}.
+
+- name: Create the protected WireGuard directory
+  ansible.builtin.file:
+    path: "{{ wireguard_directory }}"
+    state: directory
+    owner: "{{ wireguard_owner }}"
+    group: "{{ wireguard_group }}"
+    mode: "0700"
+
+- name: Restore missing profiles
+  ansible.builtin.copy:
+    dest: "{{ item.dest }}"
+    content: "{{ item.config }}"
+    force: false
+    owner: "{{ wireguard_owner }}"
+    group: "{{ wireguard_group }}"
+    mode: "0600"
+  loop: "{{ wireguard_restore_plans }}"
+  no_log: true
+
+- name: Protect restored and matching profile files
+  ansible.builtin.file:
+    path: "{{ item }}"
+    owner: "{{ wireguard_owner }}"
+    group: "{{ wireguard_group }}"
+    mode: "0600"
+  loop: "{{ wireguard_restore_plans | map(attribute='dest') | list }}"
+  when: not ansible_check_mode or item in (wireguard_existing_files.results | selectattr('stat.exists') | map(attribute='item') | list)

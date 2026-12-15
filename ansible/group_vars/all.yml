@@ -221,6 +221,8 @@ workstation_manager:
       ssh_collection_id:
       # Bitwarden collection UUID for GPG key items.
       gpg_collection_id:
+      # Optional VPN collection; managed WireGuard profiles include their keys.
+      vpn_collection_id:
       # Profile names, stable IDs, directories, and Sync recovery words live here.
       browser_profiles_collection_id:
       # Required Context7 API key item UUID; its password field supplies the key.

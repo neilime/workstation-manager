@@ -82,6 +82,7 @@ def test_normalize_returns_complete_shape_with_defaults(with_tool_versions) -> N
     assert normalized["secrets"]["bitwarden"]["server"] == with_tool_versions({})["secrets"]["bitwarden"]["server"]
     assert normalized["secrets"]["bitwarden"]["ssh_collection_id"] == ""
     assert normalized["secrets"]["bitwarden"]["gpg_collection_id"] == ""
+    assert normalized["secrets"]["bitwarden"]["vpn_collection_id"] == ""
     assert normalized["secrets"]["bitwarden"]["browser_profiles_collection_id"] == ""
 
 
@@ -395,26 +396,39 @@ def test_normalize_rejects_non_string_chezmoi_source(with_tool_versions, source:
         )
 
 
-def test_browser_recovery_collection_selector(with_tool_versions):
-    """The optional browser collection is validated like key collections."""
+@pytest.mark.parametrize("selector", ["browser_profiles_collection_id", "vpn_collection_id"])
+def test_optional_recovery_collection_selector(with_tool_versions, selector):
+    """Optional recovery collections must use UUID selectors."""
     normalizer = DesiredStateConfigNormalizer()
     config = {
         "secrets": {
             "bitwarden": {
                 "server": "https://vault.example.test",
-                "browser_profiles_collection_id": BROWSER_PROFILES_COLLECTION_ID,
+                selector: BROWSER_PROFILES_COLLECTION_ID,
             }
         }
     }
     assert (
-        normalizer.normalize(with_tool_versions(config), {"USER": "test"})["secrets"]["bitwarden"][
-            "browser_profiles_collection_id"
-        ]
+        normalizer.normalize(with_tool_versions(config), {"USER": "test"})["secrets"]["bitwarden"][selector]
         == BROWSER_PROFILES_COLLECTION_ID
     )
-    config["secrets"]["bitwarden"]["browser_profiles_collection_id"] = "invalid"
-    with pytest.raises(ValueError, match="browser_profiles_collection_id must be a UUID"):
+    config["secrets"]["bitwarden"][selector] = "invalid"
+    with pytest.raises(ValueError, match=selector + " must be a UUID"):
         normalizer.normalize(with_tool_versions(config), {"USER": "test"})
+
+
+def test_wireguard_collection_cannot_break_existing_key_recovery(with_tool_versions):
+    """A WireGuard note cannot be restored as an SSH key from a shared collection."""
+    config = {
+        "secrets": {
+            "bitwarden": {
+                "ssh_collection_id": BROWSER_PROFILES_COLLECTION_ID,
+                "vpn_collection_id": BROWSER_PROFILES_COLLECTION_ID,
+            }
+        }
+    }
+    with pytest.raises(ValueError, match="dedicated"):
+        DesiredStateConfigNormalizer().normalize(with_tool_versions(config), {"USER": "test"})
 
 
 def test_browser_profile_collection_requires_server(with_tool_versions):

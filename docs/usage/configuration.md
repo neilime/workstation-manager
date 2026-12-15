@@ -153,6 +153,47 @@ The browser collection is optional. Leave its selector empty to create no manage
 profiles, or follow [browser profiles](browser.md). Backup reports local profiles
 missing from the collection as drift.
 
+### WireGuard profiles
+
+WireGuard recovery is optional. Create a Bitwarden collection such as `VPN` for
+profiles from all your projects, with read and write access, then add its UUID to
+your private override:
+
+```yaml
+secrets:
+  bitwarden:
+    vpn_collection_id: "<your-vpn-collection-uuid>"
+```
+
+This must be a different collection from SSH, GPG, and browser profiles. An empty
+or omitted selector leaves WireGuard outside managed recovery. Publish the override
+before running backup or setup.
+
+Backup saves complete `/etc/wireguard/*.conf` profiles as secure notes:
+
+| Item property                         | Value                                          |
+| ------------------------------------- | ---------------------------------------------- |
+| Name                                  | Interface name, such as `tet`, without `.conf` |
+| Hidden field `config`                 | Complete profile, including its private key    |
+| Text field `workstation_manager_type` | `wireguard`                                    |
+
+Backup adds these fields automatically. Setup restores only items explicitly
+marked `workstation_manager_type=wireguard`. Other VPN types and unmarked notes
+may share this collection; they are left untouched and are not covered by managed
+VPN recovery.
+
+Each profile needs one `[Interface]` section with an embedded `PrivateKey` and at
+least one `[Peer]` with a `PublicKey`. Embedded preshared keys are preserved too.
+Names must be valid interface names of at most 15 characters. Duplicate names,
+missing keys, malformed key encodings, and symlink profiles stop recovery.
+Keep external files referenced by hooks separately; recovery does not follow them.
+
+Setup installs `wireguard-tools` and restores missing profiles as root-owned files
+with mode `0600` in `/etc/wireguard` (mode `0700`). Matching files receive those
+permissions; a different local profile stops restoration before any profile is
+written. Setup does not activate interfaces, enable startup services, or execute
+profile hooks. See [VPN backup and activation](backup-and-restore.md#wireguard-recovery).
+
 ## Dotfiles and application settings
 
 `home_environment.chezmoi.source` is the HTTPS or SSH repository used to initialize

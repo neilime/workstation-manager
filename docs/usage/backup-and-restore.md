@@ -1,6 +1,6 @@
 # Backup and restore
 
-Recovery uses Bitwarden for keys and browser profiles, Git for Chezmoi files,
+Recovery uses Bitwarden for keys, configured VPN profiles, and browser profiles, Git for Chezmoi files,
 Brave Sync for browser data, and an archive for project files and workstation
 configuration. Keep access to each source; the archive alone is incomplete.
 
@@ -22,7 +22,8 @@ wget -qO- https://raw.githubusercontent.com/neilime/workstation-manager/main/wor
 
 Backup requests sudo authentication before launching Ansible. Use your local sudo
 password, which is separate from your Bitwarden password. Recovery and archive
-creation run as the managed user; dependency installation runs as root.
+creation run as the managed user; dependency installation and protected VPN
+profile reads run as root.
 Unattended runs need sudo access without prompting.
 
 ### Recovery decisions
@@ -34,6 +35,7 @@ Before archiving, backup checks recovery sources and asks how to reconcile drift
 | Chezmoi files      | `save` captures local files; `restore` applies the source versions locally.   |
 | Chezmoi Git source | `save` preserves local work; `publish` separately approves pushing it.        |
 | SSH/GPG keys       | `save` updates Bitwarden from a local key and verifies the result.            |
+| WireGuard profiles | `save` updates Bitwarden from an installed profile and verifies the result.   |
 | Browser settings   | `save` updates existing notes; `retry` rechecks manual fixes.                 |
 | Browser Sync       | `sync` verifies recovery; mismatches can offer `save`, `restore`, or `retry`. |
 
@@ -45,6 +47,7 @@ continues other backup work:
 
 - Chezmoi: skip all remaining Chezmoi checks for the run.
 - SSH/GPG: skip only the current key.
+- WireGuard: skip only the current profile, recorded under `wireguard-profiles`.
 - Browser settings: skip browser recovery and live Sync verification.
 - Live browser Sync: skip live verification alone.
 
@@ -97,6 +100,34 @@ If a save reports a locked or expired vault session, rerun backup to unlock it.
 Avoid changing the same Bitwarden CLI session from another terminal while backup
 is waiting for decisions.
 
+### WireGuard recovery
+
+Configure the [VPN collection](configuration.md#wireguard-profiles), then
+run backup and choose `save` for each new or changed profile. Backup reads
+`/etc/wireguard/*.conf`, stores complete profiles including embedded private and
+preshared keys, and verifies the saved values by reading them back. Profiles
+present only in Bitwarden remain untouched. Skipped profiles leave recovery
+coverage incomplete.
+
+The saved profile contains the VPN identity and routing configuration. Separate
+files such as `~/.config/wireguard/tet.key`, `tet.pub`, and working copies of
+`tet.conf` are not individually synchronized. Keep the installed configuration
+current before backup; do not put private keys in Chezmoi or the unencrypted
+archive. Backup and setup do not run profile hooks.
+
+During setup, a local profile that differs from Bitwarden stops restoration.
+Run backup to save the intended local version, or preserve and move the conflicting
+file before restoring the vault version. Unrelated local profiles are preserved.
+Setup does not start tunnels or enable them at boot. After reviewing a restored
+profile, activate it explicitly, replacing `tet` with its interface name:
+
+```sh
+sudo wg-quick up tet
+sudo wg show tet
+```
+
+Deactivate it with `sudo wg-quick down tet`.
+
 ## Included files and recovery limits
 
 The default archive contains:
@@ -146,7 +177,8 @@ Keep the archive and sidecars together:
 The browser sidecar is created when local profiles exist, including when browser
 recovery was skipped. It supports manual inspection or recovery; setup does not
 import it. Keys and other home directories are also outside the default archive.
-Setup restores keys from Bitwarden, applies Chezmoi, and uses Brave Sync.
+Setup restores keys and configured VPN profiles from Bitwarden, applies Chezmoi,
+and uses Brave Sync.
 
 These files are **not encrypted**. Projects can contain secrets; inventories and
 bookmarks can expose private paths, services, and remote URLs. Use a private
