@@ -182,6 +182,7 @@ class DesiredStateDefaultsFactory:
                     "server": "",
                     "ssh_collection_id": "",
                     "gpg_collection_id": "",
+                    "vpn_collection_id": "",
                     "context7-api-key": "",
                 }
             },

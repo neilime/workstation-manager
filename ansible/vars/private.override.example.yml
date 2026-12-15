@@ -41,6 +41,8 @@ secrets:
     # Ansible defaults. The collection contents remain in Bitwarden.
     ssh_collection_id: "<your-ssh-collection-uuid>"
     gpg_collection_id: "<your-gpg-collection-uuid>"
+    # Optional VPN collection; backup marks managed profiles with workstation_manager_type=wireguard.
+    vpn_collection_id: ""
     # Each secure note: name=profile label, custom fields id/directory, notes=Sync words.
     browser_profiles_collection_id: "<your-browser-profiles-collection-uuid>"
     # Required Context7 API key item UUID; store the key in its password field.

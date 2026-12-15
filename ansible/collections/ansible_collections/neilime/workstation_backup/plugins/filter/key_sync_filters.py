@@ -6,6 +6,9 @@ from ansible_collections.neilime.workstation_backup.plugins.module_utils.recover
     BitwardenGpgKeySyncPlanner,
     BitwardenSshKeySyncPlanner,
 )
+from ansible_collections.neilime.workstation_backup.plugins.module_utils.recovery.wireguard import (
+    BitwardenWireguardSyncPlanner,
+)
 
 _ssh_key_sync_planner = BitwardenSshKeySyncPlanner()
 _gpg_key_sync_planner = BitwardenGpgKeySyncPlanner()
@@ -21,4 +24,5 @@ class FilterModule:
         return {
             "backup_ssh_key_sync_actions": _ssh_key_sync_planner.build,
             "backup_gpg_key_sync_actions": _gpg_key_sync_planner.build,
+            "backup_wireguard_sync_actions": BitwardenWireguardSyncPlanner().build,
         }

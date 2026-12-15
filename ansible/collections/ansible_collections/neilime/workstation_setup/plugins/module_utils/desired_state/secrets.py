@@ -29,6 +29,7 @@ class SecretsSectionNormalizer(desired_state_support.DesiredStateDefaultsSection
                 "server",
                 "ssh_collection_id",
                 "gpg_collection_id",
+                "vpn_collection_id",
                 "browser_profiles_collection_id",
                 "context7-api-key",
             },
@@ -64,6 +65,19 @@ class SecretsSectionNormalizer(desired_state_support.DesiredStateDefaultsSection
             ),
             "workstation_manager.secrets.bitwarden.browser_profiles_collection_id",
         )
+        vpn_collection_id = self._optional_uuid_string_value(
+            self._resolver.value_or_default(
+                bitwarden.get("vpn_collection_id"),
+                default_bitwarden.get("vpn_collection_id"),
+            ),
+            "workstation_manager.secrets.bitwarden.vpn_collection_id",
+        )
+        if vpn_collection_id and vpn_collection_id in {
+            ssh_collection_id,
+            gpg_collection_id,
+            browser_profiles_collection_id,
+        }:
+            raise ValueError("vpn_collection_id must use a dedicated Bitwarden collection")
         context7_api_key = self._required_uuid_string_value(
             self._resolver.value_or_default(
                 bitwarden.get("context7-api-key"), default_bitwarden.get("context7-api-key")
@@ -78,6 +92,7 @@ class SecretsSectionNormalizer(desired_state_support.DesiredStateDefaultsSection
                 "server": server,
                 "ssh_collection_id": ssh_collection_id,
                 "gpg_collection_id": gpg_collection_id,
+                "vpn_collection_id": vpn_collection_id,
                 "browser_profiles_collection_id": browser_profiles_collection_id,
                 "context7-api-key": context7_api_key,
             },

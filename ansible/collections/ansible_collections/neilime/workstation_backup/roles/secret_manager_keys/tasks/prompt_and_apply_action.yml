@@ -5,15 +5,15 @@
   vars:
     workstation_backup_recovery_id: key
     workstation_backup_recovery_request:
-      scope: "{{ item.kind ~ '-keys' }}"
+      scope: "{{ 'wireguard-profiles' if item.kind == 'wireguard' else item.kind ~ '-keys' }}"
       summary: >-
-        {{ item.kind | upper }} key {{ item.name }}
+        {{ item.kind | upper }} {{ 'profile' if item.kind == 'wireguard' else 'key' }} {{ item.name }}
         {{ 'exists only locally' if item.action == 'add'
            else 'differs between this computer and Bitwarden' }}.
       actions:
-        save: Save the local key in Bitwarden, replacing its saved values, then verify.
-      skip: Leave this key unchanged in both places and continue with other keys.
-      abort_message: "Backup stopped: {{ item.kind }} key {{ item.name }} is not synchronized with Bitwarden."
+        save: Save the local recovery item in Bitwarden, replacing its saved values, then verify.
+      skip: Leave this item unchanged in both places and continue with other items.
+      abort_message: "Backup stopped: {{ item.kind }} item {{ item.name }} is not synchronized with Bitwarden."
 
 - name: Apply only the explicitly approved key synchronization action
   ansible.builtin.include_tasks: apply_action.yml

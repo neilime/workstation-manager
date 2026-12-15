@@ -5,7 +5,9 @@ from __future__ import annotations
 import re
 import textwrap
 
-RECOVERY_SCOPES = frozenset(("chezmoi", "ssh-keys", "gpg-keys", "browser-recovery", "browser-sync"))
+RECOVERY_SCOPES = frozenset(
+    ("chezmoi", "ssh-keys", "gpg-keys", "wireguard-profiles", "browser-recovery", "browser-sync")
+)
 
 
 def recovery_decision_id(value: object) -> str:

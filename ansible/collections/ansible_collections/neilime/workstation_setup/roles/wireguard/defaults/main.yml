@@ -1,0 +1,4 @@
+---
+wireguard_directory: /etc/wireguard
+wireguard_owner: root
+wireguard_group: root

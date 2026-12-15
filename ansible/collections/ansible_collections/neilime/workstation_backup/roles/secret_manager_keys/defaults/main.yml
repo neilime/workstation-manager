@@ -1,0 +1,2 @@
+---
+workstation_backup_wireguard_directory: /etc/wireguard # noqa: var-naming[no-role-prefix]

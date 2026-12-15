@@ -172,10 +172,19 @@ selecting an action or recording a skip. Required noninteractive decisions fail;
 unnecessary requests are not evaluated.
 
 Decision IDs distinguish stages such as `chezmoi-files`, `chezmoi-publish`,
-`browser-recovery`, and `browser-sync`; `key` is reset for each SSH/GPG item.
+`browser-recovery`, and `browser-sync`; `key` is reset for each SSH/GPG or WireGuard item.
 Manifest scopes group coverage under `chezmoi`, `ssh-keys`, `gpg-keys`,
-`browser-recovery`, and `browser-sync`. Recording a skipped scope does not skip
+`wireguard-profiles`, `browser-recovery`, and `browser-sync`. Recording a skipped scope does not skip
 other decisions: callers control continuation, including later keys.
 
 A `retry` must reload and inspect state. A mutation must pass verification before
 continuing. Neither a retry nor an approved action counts as verified recovery.
+
+WireGuard uses the existing confirmed vault writer and fresh read-back verification.
+The VPN collection stores the full profile in a hidden `config` field, with a
+text field `workstation_manager_type=wireguard` to distinguish managed profiles.
+Unmarked records and other VPN types remain outside managed recovery.
+The setup collection validates embedded keys and interface names; backup reads
+protected system files as root and plans additions or updates without deleting
+remote-only profiles. Restore checks all destinations for conflicts before writes
+and never activates tunnels or runs their hooks.
