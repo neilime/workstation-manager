@@ -1,6 +1,6 @@
 ---
 # Setup-owned framework pin; Renovate follows the upstream master branch.
-workstation_manager_oh_my_zsh_revision: "8e3f188f0163b652e8c899bc47aae5ba66cfce45"
+workstation_manager_oh_my_zsh_revision: "00c141115932577ef6b619e18e9238bf3ffdb283"
 
 workstation_manager:
   user:
@@ -92,7 +92,7 @@ workstation_manager:
       credential_helper_version: "0.9.14"
     # Complete system runtime, available without shell or mise activation.
     node:
-      version: "26.15.0"
+      version: "26.15.1"
     github:
       host: github.com
       # Required GitHub username; set it in ansible/private.override.yml.
@@ -130,7 +130,7 @@ workstation_manager:
     editor_packages:
       - code
     mise:
-      version: "2026.12.6"
+      version: "2026.12.11"
       # Project mise.toml files may select their own tools and versions.
       tools:
         # renovate: datasource=github-releases depName=starship/starship
@@ -140,18 +140,18 @@ workstation_manager:
         # renovate: datasource=github-releases depName=wagoodman/dive
         "aqua:wagoodman/dive": "0.13.1"
         # Renovate follows stable php-* tags; use the maintained backend explicitly.
-        "vfox:jdx/vfox-php": "8.6.0"
+        "vfox:jdx/vfox-php": "8.6.1"
         # renovate: datasource=github-releases depName=composer/composer
         "github:composer/composer": "2.11.4"
         # renovate: datasource=github-releases depName=runkids/skillshare
-        "github:runkids/skillshare": "0.38.4"
+        "github:runkids/skillshare": "0.38.7"
     # Define AI applications and extensions here.
     ai_tools:
       # Set false only when provider sign-in will be completed separately.
       authenticate: true
       orca:
         # renovate: datasource=github-releases depName=stablyai/orca
-        version: "1.4.304"
+        version: "1.4.313"
         # Seed only missing settings; preserve existing workspaces and preferences.
         settings:
           theme: system
@@ -161,12 +161,12 @@ workstation_manager:
         codex:
           npm: "@openai/codex"
           # renovate: datasource=npm depName=@openai/codex
-          version: "0.177.0"
+          version: "0.179.0"
           command: codex
         copilot:
           npm: "@github/copilot"
           # renovate: datasource=npm depName=@github/copilot
-          version: "1.0.124"
+          version: "1.0.128"
           command: copilot
       # Agent Skills (SKILL.md) shared by providers; custom skills come from workstation-config.
       skills:
@@ -179,7 +179,7 @@ workstation_manager:
         - name: context7
           npm: "@upstash/context7-mcp"
           # renovate: datasource=npm depName=@upstash/context7-mcp
-          version: "4.9.9"
+          version: "4.9.14"
           binary: context7-mcp
           args: ["--transport", "stdio"]
           env:
@@ -192,7 +192,7 @@ workstation_manager:
         - name: playwright
           npm: "@playwright/mcp"
           # renovate: datasource=npm depName=@playwright/mcp
-          version: "0.0.87"
+          version: "0.0.88"
           binary: playwright-mcp
           args: ["--headless", "--isolated"]
           playwright:
